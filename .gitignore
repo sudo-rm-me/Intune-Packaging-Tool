@@ -1,0 +1,5 @@
+bin/
+settings.json
+profiles/
+dist/
+*.intunewin
