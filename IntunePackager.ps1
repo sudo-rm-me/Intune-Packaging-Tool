@@ -885,7 +885,16 @@ $Ui.BtnUpload.Add_Click({ Save-UploadScript })
 $Ui.BtnProfile.Add_Click({ Save-Profile })
 $Ui.BtnCopyAll.Add_Click({ Copy-AllSettings })
 $Ui.BtnPackage.Add_Click({ Start-Packaging })
-$Ui.BtnOpenOut.Add_Click({ if ($script:LastOutput) { Start-Process explorer.exe $script:LastOutput } })
+# Open what the Output folder box says now; fall back to the last folder written if that doesn't exist yet
+$Ui.BtnOpenOut.Add_Click({
+    $o = $Ui.TxtOutput.Text.Trim().TrimEnd('\')
+    if ($o -and (Test-Path -LiteralPath $o -PathType Container)) { Start-Process explorer.exe $o }
+    elseif ($script:LastOutput) { Start-Process explorer.exe $script:LastOutput }
+})
+$Ui.TxtOutput.Add_TextChanged({
+    $o = $Ui.TxtOutput.Text.Trim().TrimEnd('\')
+    $Ui.BtnOpenOut.IsEnabled = [bool]$script:LastOutput -or ($o -and (Test-Path -LiteralPath $o -PathType Container))
+})
 $Ui.BtnTool.Add_Click({ [void](Select-PrepTool) })
 #endregion
 
