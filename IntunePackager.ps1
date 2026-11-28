@@ -31,6 +31,22 @@ $script:CoreCode = [IO.File]::ReadAllText((Join-Path $AppRoot 'src\Core.ps1'))
 #endregion CORE-INCLUDE
 . ([scriptblock]::Create($script:CoreCode))
 
+# App icon (window title bar, taskbar, Alt+Tab)
+#region ICON-INCLUDE (replaced by an embedded copy in the .exe build)
+$script:IconBytes = $null
+$p = Join-Path $AppRoot 'assets\goose.ico'
+if (Test-Path -LiteralPath $p) { $script:IconBytes = [IO.File]::ReadAllBytes($p) }
+#endregion ICON-INCLUDE
+$script:AppIcon = $null
+if ($script:IconBytes) {
+    try { $script:AppIcon = [Windows.Media.Imaging.BitmapFrame]::Create((New-Object IO.MemoryStream (, $script:IconBytes))) } catch { }
+}
+# Own taskbar group and icon, instead of being grouped under PowerShell
+try {
+    Add-Type -Namespace IntuneGoose -Name Shell -MemberDefinition '[DllImport("shell32.dll")] public static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);'
+    [void][IntuneGoose.Shell]::SetCurrentProcessExplicitAppUserModelID('IntuneGoose.App')
+} catch { }
+
 $script:SettingsPath = Join-Path $AppRoot 'settings.json'
 $script:BundledTool  = Join-Path $AppRoot 'bin\IntuneWinAppUtil.exe'
 $script:ToolUrl      = 'https://raw.githubusercontent.com/microsoft/Microsoft-Win32-Content-Prep-Tool/master/IntuneWinAppUtil.exe'
@@ -151,7 +167,7 @@ function Select-PrepTool {
 #region UI -----------------------------------------------------------------------------------
 [xml]$xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Intune Packager" Width="1180" Height="880" MinWidth="900" MinHeight="640"
+        Title="Intune Goose" Width="1180" Height="880" MinWidth="900" MinHeight="640"
         WindowStartupLocation="CenterScreen" AllowDrop="True" FontFamily="Segoe UI" FontSize="12" Background="#F4F5F7">
   <Window.Resources>
     <Style TargetType="Button">
@@ -260,6 +276,7 @@ function Select-PrepTool {
 "@
 
 $script:Window = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
+if ($script:AppIcon) { $Window.Icon = $script:AppIcon }
 $script:Ui = @{}
 $xaml.SelectNodes('//*[@*[local-name()="Name"]]') | ForEach-Object {
     $n = $_.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml')

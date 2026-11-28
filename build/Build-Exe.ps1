@@ -31,12 +31,20 @@ $pattern = '(?s)#region CORE-INCLUDE.*?#endregion CORE-INCLUDE'
 if ($ui -notmatch $pattern) { throw 'CORE-INCLUDE region not found in IntunePackager.ps1' }
 $embedded = "#region CORE-INCLUDE (embedded by build\Build-Exe.ps1)`r`n`$script:CoreCode = @'`r`n$core`r`n'@`r`n#endregion CORE-INCLUDE"
 $merged = [regex]::Replace($ui, $pattern, { param($m) $embedded })
+
+# Embed the app icon (window/taskbar) as base64, and use it as the .exe's file icon
+$icoPath = Join-Path $root 'assets\goose.ico'
+$iconPattern = '(?s)#region ICON-INCLUDE.*?#endregion ICON-INCLUDE'
+if ($merged -notmatch $iconPattern) { throw 'ICON-INCLUDE region not found in IntunePackager.ps1' }
+$b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($icoPath))
+$iconEmbedded = "#region ICON-INCLUDE (embedded by build\Build-Exe.ps1)`r`n`$script:IconBytes = [Convert]::FromBase64String('$b64')`r`n#endregion ICON-INCLUDE"
+$merged = [regex]::Replace($merged, $iconPattern, { param($m) $iconEmbedded })
 $mergedPath = Join-Path $dist 'IntunePackager.merged.ps1'
 [IO.File]::WriteAllText($mergedPath, $merged, (New-Object Text.UTF8Encoding($true)))
 
 $exe = Join-Path $dist 'IntunePackager.exe'
-Invoke-ps2exe -inputFile $mergedPath -outputFile $exe -noConsole -STA -x64 `
-    -title 'Intune Packager' -description 'Package .exe/.msi installers for Intune' -product 'Intune Packager' -version $Version
+Invoke-ps2exe -inputFile $mergedPath -outputFile $exe -noConsole -STA -x64 -iconFile $icoPath `
+    -title 'Intune Goose' -description 'Package .exe/.msi installers for Intune' -product 'Intune Goose' -version $Version
 Remove-Item $mergedPath -Force
 if (-not (Test-Path $exe)) { throw 'Build failed: no exe produced.' }
 Write-Host "Built $exe ($([Math]::Round((Get-Item $exe).Length / 1KB)) KB)"
